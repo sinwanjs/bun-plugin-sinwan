@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 /**
- * SinwanJS CLI — project-wide reactive prop analyzer.
+ * The `bun-plugin-sinwan` binary — project-wide reactive prop analyzer (sinwan-compiler's
+ * `runAnalyzeCli`). Named after the package so it never clashes with
+ * sinwan-compiler's `sinwan` binary.
  *
  * Usage:
  *   bunx bun-plugin-sinwan analyze [root] [outFile]

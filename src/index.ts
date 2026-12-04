@@ -80,10 +80,13 @@ export interface SinwanBunOptions {
   derivedLocals?: boolean;
   /** Enable template hoisting (default: true) */
   hoist?: boolean;
-  /** Emit explicit compiler-driven binding descriptors (default: true). */
+  /** Emit explicit compiler-driven binding descriptors (default: false). */
   explicitBindings?: boolean;
   /**
-   * Warn when template hoisting is skipped (spreads, enhancer tags, …).
+   * Development compile: runs every `SW1xx` lint rule (reported through
+   * `onDiagnostic`) and resolves `sinwan` to its `development` export (dev
+   * warnings, Fast Refresh helpers). Set `false` (or `NODE_ENV=production`)
+   * for production bundles.
    * Default: `process.env.NODE_ENV !== "production"`, read when `sinwan()`
    * runs — not when this plugin package was compiled.
    */

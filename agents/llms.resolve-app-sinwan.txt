@@ -1,0 +1,38 @@
+# bun-plugin-sinwan — resolve-app-sinwan
+
+> Source: src/resolve-app-sinwan.ts · Import: bun-plugin-sinwan (part) and internal · Types: dist/resolve-app-sinwan.d.ts
+
+## Purpose
+
+One Sinwan runtime per app: every `sinwan` / `sinwan/*` import resolves to the app's copy (a linked package with its own `node_modules/sinwan` would otherwise load a second runtime and break signals, `inject` and component identity). In development the `development` export is preferred (Fast Refresh helpers, warnings); library builds keep the imports bare and external.
+
+## API
+
+- `SINWAN_SPECIFIER` (`/^sinwan(\/|$)/`), `isSinwanSpecifier(specifier)` — public.
+- `resolveAppSinwan(specifier, root, resolveSync): string | undefined` — public: the app's file for a sinwan specifier (`undefined` when it does not resolve). `SpecifierResolver` = `(specifier, fromDir) => string`.
+- `resolveSinwanImport(specifier, peerExternal, appRoot, resolveSync, development = false): SinwanResolveResult | undefined` — internal: `{ path: specifier, external: true }` with `peerExternal`; the `development` export when `development`; else the app's copy.
+- `resolveDevelopmentSinwan(specifier, appRoot, resolveSync, readPackage?)` — internal: the absolute path of the `development` conditional export of the installed `sinwan`.
+- `sinwanExportSubpath(specifier)` (`sinwan` → `.`, `sinwan/react` → `./react`), `pickConditionalExport(exports, subpath, condition)` (walks `import`/`browser`/`node`/`bun`/`default` nesting), `readPackageJson(path)`, `bunResolveSync(specifier, fromDir)` (`Bun.resolveSync`), type `SinwanResolveResult` — internal.
+
+## How it works
+
+The plugin's `onResolve` for `SINWAN_SPECIFIER` calls `resolveSinwanImport` with the app root (`cache.root`, else the working directory) and the `dev` flag.
+
+## Examples
+
+```ts
+// any environment (Bun)
+import { isSinwanSpecifier, resolveAppSinwan } from "bun-plugin-sinwan";
+
+const fake = (specifier: string, fromDir: string) => `${fromDir}/node_modules/${specifier}/index.js`;
+console.log(isSinwanSpecifier("sinwan/reactivity"), isSinwanSpecifier("sinway")); // true false
+console.log(resolveAppSinwan("sinwan/component", "/app", fake), resolveAppSinwan("react", "/app", fake)); // /app/node_modules/sinwan/component/index.js undefined
+```
+
+## Pitfalls
+
+- The app root is where `sinwan` must be installed: run Bun from the project root, or set `cache.root`.
+
+## Related
+
+- llms.index.txt — the plugin

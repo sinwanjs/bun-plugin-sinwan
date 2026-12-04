@@ -1,6 +1,6 @@
 {
   "name": "bun-plugin-sinwan",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Bun plugin for sinwan",
   "author": "Mohammed Ben Cheikh",
   "license": "MIT",
@@ -27,14 +27,18 @@
     "bun"
   ],
   "files": [
-    "dist"
+    "dist",
+    "agents"
   ],
   "bin": {
-    "sinwan": "./dist/cli.js"
+    "bun-plugin-sinwan": "./dist/cli.js"
   },
   "scripts": {
     "build": "bun run build.ts",
-    "test": "bun test --coverage __tests__/plugin.test.ts __tests__/resolve-app-sinwan.test.ts __tests__/hmr.test.ts __tests__/image.test.ts __tests__/diagnostics.test.ts"
+    "test": "bun test --coverage __tests__/plugin.test.ts __tests__/resolve-app-sinwan.test.ts __tests__/hmr.test.ts __tests__/image.test.ts __tests__/diagnostics.test.ts __tests__/doc-findings.test.ts __tests__/agents-docs.test.ts",
+    "typecheck": "bunx tsc -p tsconfig.json --noEmit",
+    "check:agents": "bun run scripts/check-agents.ts",
+    "prepublishOnly": "bun run typecheck && bun run check:agents && bun run test && bun run build"
   },
   "devDependencies": {
     "@types/bun": "latest"

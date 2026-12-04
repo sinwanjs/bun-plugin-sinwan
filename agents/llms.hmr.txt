@@ -1,0 +1,46 @@
+# bun-plugin-sinwan — hmr
+
+> Source: src/hmr.ts · Import: internal (used by the plugin) · Types: dist/hmr.d.ts
+
+## Purpose
+
+Fast Refresh in Bun's dev server: each module that exports components becomes its own HMR boundary, so an edit replaces the components in place (state kept) without re-running importers.
+
+## API
+
+All internal.
+
+- `injectComponentHmr(code, filename): string | null` — appends a footer importing `$$sinwanReplace`/`$$sinwanRefresh` from `sinwan/react` and calling `import.meta.hot.accept((m) => { replace each exported component; refresh })`; `null` when the module exports no components (sinwan-compiler's `collectExportedComponents`) or already wires HMR itself.
+- `isNodeModulePath(path)` — under `node_modules` (no footer, no diagnostics).
+
+## How it works
+
+The footer is appended after the compiled code (imports are hoisted), so line numbers and the source map stay valid. Production bundles drop `import.meta.hot` code.
+
+## Examples
+
+```ts
+// any environment (Bun): what the plugin's onLoad returns in development
+import { sinwan } from "bun-plugin-sinwan";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const file = join(mkdtempSync(join(tmpdir(), "hmr-")), "Hello.tsx");
+writeFileSync(file, `export function Hello() { return <p>hi</p>; }\nexport const version = 1;`);
+type Builder = Parameters<ReturnType<typeof sinwan>["setup"]>[0];
+type Load = Parameters<Builder["onLoad"]>[1];
+let load: Load | undefined;
+sinwan({ dev: true, cache: false }).setup({ onLoad: (options, callback) => { if (options.namespace === undefined) load = callback; } });
+const { contents } = await load!({ path: file });
+console.log(contents.includes("import.meta.hot.accept"), contents.includes("$$sinwanReplace"), /Hello/.test(contents.slice(contents.indexOf("import.meta.hot")))); // true true true
+```
+
+## Pitfalls
+
+- Only **exported** uppercase components get boundaries; a module exporting non-components (helpers, constants) next to components still refreshes, but those values are not replaced.
+
+## Related
+
+- llms.index.txt — `fastRefresh`
+- node_modules/sinwan/agents/hmr/llms.hmr.txt — the runtime side

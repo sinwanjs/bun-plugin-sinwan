@@ -1,0 +1,39 @@
+# bun-plugin-sinwan — cli
+
+> Source: src/cli.ts · Import: the `bun-plugin-sinwan` binary (`bunx bun-plugin-sinwan analyze`) · Types: dist/cli.d.ts
+
+## Purpose
+
+The project-wide analyzer as a command: writes the reactive-props metadata (`.sinwan/reactive-props.json` by default) that the `analyze` option reads, for builds that run without the in-memory cache.
+
+## API
+
+`bun-plugin-sinwan analyze [root] [outFile]` — runs sinwan-compiler's `runAnalyzeCli` (the same command as `sinwan-compiler`'s `sinwan analyze`). Prints `[sinwan] analyzed <root> -> <outFile>`.
+
+## How it works
+
+The module calls `runAnalyzeCli()` when run; it is its own bundle entry (`dist/cli.js`, `#!/usr/bin/env bun`). The binary is named after the package, so installing the plugin next to sinwan-compiler or vite-plugin-sinwan links no conflicting `sinwan` command.
+
+## Examples
+
+```ts
+// any environment (Bun): run the binary on a folder
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "analyze-"));
+writeFileSync(join(dir, "Badge.tsx"), `export function Badge(props: { label: string }) { return <b>{props.label}</b>; }`);
+const cli = Bun.resolveSync("bun-plugin-sinwan/package.json", import.meta.dir).replace("package.json", "dist/cli.js");
+const run = Bun.spawnSync(["bun", cli, "analyze", dir, join(dir, "props.json")]);
+console.log(run.exitCode, Object.keys(JSON.parse(readFileSync(join(dir, "props.json"), "utf8"))).length > 0); // 0 true
+```
+
+## Pitfalls
+
+- Before 1.3.0 the binary was also called `sinwan`, like sinwan-compiler's and vite-plugin-sinwan's: package managers warned or kept one link. Scripts that ran `sinwan analyze` with only this plugin installed: use `bun-plugin-sinwan analyze` (or add sinwan-compiler).
+- The in-memory cache (default) makes this step unnecessary in the dev server.
+
+## Related
+
+- node_modules/sinwan-compiler/agents/llms.cli.txt — the command itself

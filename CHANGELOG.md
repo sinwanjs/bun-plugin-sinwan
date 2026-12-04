@@ -2,6 +2,20 @@
 
 All notable changes to **bun-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and bun-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [1.3.0] — Agent docs; the binary is named `bun-plugin-sinwan`
+
+### Added
+
+- **Agent docs** in `agents/` (shipped in the package): one `llms.<file>.txt` per source file plus a rules-first `agents/llms.txt`, every example run and type-checked. Each `dist/*.d.ts` names its doc in its first line. `bun run check:agents` (also in CI and `prepublishOnly`) fails when a source file has no doc or a doc misses an export.
+
+### Changed
+
+- **The binary is `bun-plugin-sinwan`, not `sinwan`.** sinwan-compiler, bun-plugin-sinwan and vite-plugin-sinwan all installed a `sinwan` binary, so installing two of them made the package manager warn or keep one link. `bunx bun-plugin-sinwan analyze` works as before; `sinwan analyze` is sinwan-compiler's.
+
+### Fixed
+
+- **Option docs**: the `explicitBindings` type comment said "default: true" (it is `false`); `dev` was described as "warn when template hoisting is skipped" (it is the development compile: every `SW1xx` rule and Sinwan's `development` build); the README listed `cache` as default `false` (it is `true`).
+
 ## [1.2.0] — Compiler diagnostics
 
 ### Added

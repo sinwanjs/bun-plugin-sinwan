@@ -1,0 +1,21 @@
+# bun-plugin-sinwan
+
+> The Bun plugin for Sinwan apps: compiles `.tsx`/`.jsx` with sinwan-compiler (reactive JSX, templates, auto-`cc`, `SW1xx` diagnostics), keeps one Sinwan runtime per app (the development build outside production), adds Fast Refresh boundaries in development, and optimizes `<Img>` assets with `Bun.Image`. Read "Rules" before configuring a build.
+
+These files describe the `bun-plugin-sinwan` package for coding agents. Each file under `agents/` documents one source file (`agents/llms.<name>.txt` ↔ `src/<name>.ts`), and every `dist/*.d.ts` names its doc in its first line. The compiler's rules are in `node_modules/sinwan-compiler/agents/llms.txt`, the runtime in `node_modules/sinwan/agents/llms.txt`.
+
+## Rules
+
+- **Register it once for everything Bun runs**: a preload (`plugin(sinwan)`) for `bun run`/`bun test`, `[serve.static] plugins` for the dev server, `plugins: [sinwan()]` in `Bun.build`. [index](llms.index.txt)
+- **`tsconfig.json`**: `"jsx": "react-jsx", "jsxImportSource": "sinwan"`; `paths` aliases are read by the analyzer. [index](llms.index.txt)
+- **Production**: set `NODE_ENV=production` (or `dev: false`) for builds; outside production the plugin bundles Sinwan's development build and runs the lint rules. [index](llms.index.txt)
+- **Apps vs libraries**: apps let the plugin resolve `sinwan` to their copy; libraries pass `peerExternal: true`. [resolve-app-sinwan](llms.resolve-app-sinwan.txt)
+- **Diagnostics** (`SW1xx`) print with file and position; route them with `onDiagnostic`. [index](llms.index.txt)
+- **The analyzer binary** is `bun-plugin-sinwan` (`bunx bun-plugin-sinwan analyze`); `sinwan` belongs to sinwan-compiler. [cli](llms.cli.txt)
+
+## Docs
+
+- [index](llms.index.txt): `sinwan()`, `SinwanBunOptions`, `resolveImagePath`, `IMAGE_NAMESPACE`
+- [resolve-app-sinwan](llms.resolve-app-sinwan.txt): one runtime per app, the development export
+- [hmr](llms.hmr.txt): the Fast Refresh footer (internal)
+- [cli](llms.cli.txt): `sinwan analyze`

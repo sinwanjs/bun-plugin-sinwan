@@ -1,0 +1,80 @@
+# bun-plugin-sinwan — index
+
+> Source: src/index.ts · Import: bun-plugin-sinwan · Types: dist/index.d.ts
+
+## Purpose
+
+The Bun plugin that compiles Sinwan apps: every `.tsx`/`.jsx` file goes through sinwan-compiler (reactive JSX, templates, auto-`cc`, `SW1xx` diagnostics), `sinwan` imports resolve to the app's single copy (the development build outside production), exported components get Fast Refresh boundaries in development, and `<Img>` assets are optimized with `Bun.Image`. Use it in `bunfig.toml` (`bun run`, `bun test`, the dev server) and in `Bun.build`.
+
+## API
+
+### `sinwan(options?: SinwanBunOptions): BunPlugin` (also the default export, `sinwan()` with defaults)
+
+`SinwanBunOptions`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `dev` | `process.env.NODE_ENV !== "production"` (read when `sinwan()` runs) | Development compile: every `SW1xx` lint rule, the `development` export of `sinwan` (warnings, Fast Refresh helpers). `false` for production bundles. |
+| `fastRefresh` | `dev` | Append a Fast Refresh footer (`import.meta.hot.accept`) to modules that export components (not under `node_modules`). |
+| `hoist` | `true` | Static markup as templates. |
+| `derivedLocals` | `false` | Reactive `const`s in component bodies become getters (compiler option). |
+| `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
+| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false` to turn off, or `{ root, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`). Aliases come from `tsconfig.json`/`jsconfig.json` and `bunfig.toml` in `root` (default the working directory). |
+| `analyze` | — | Path to a `sinwan analyze` metadata file instead of (or with) the cache. |
+| `peerExternal` | `false` | Library builds: keep `sinwan`/`sinwan/*` as bare external imports. |
+| `images` | — | `<Img>` settings (`SinwanImageOptions` = `Partial<ImageConfig>`: `publicDir`, `cacheDir`, sizes, quality…; `root` defaults to `cache.root` or the working directory). |
+| `onDiagnostic` | print `file:line:col CODE: message` + hint (`console.warn`) | Receives `SW1xx` diagnostics of your files (`node_modules` skipped). |
+
+Other exports: `transformJSX` (re-exported from sinwan-compiler), `IMAGE_NAMESPACE` (`"sinwan-img"`), `resolveImagePath(specifier, fromDir, config, resolve?)` (absolute path of an `<Img>` asset import: `/x.jpg` in `publicDir`, `./x.jpg` next to the importer, other specifiers through Bun's resolver), and from llms.resolve-app-sinwan.txt `SINWAN_SPECIFIER`, `isSinwanSpecifier`, `resolveAppSinwan`, type `SpecifierResolver`.
+
+## How it works
+
+`setup(build)` registers: `onResolve` for `?sinwan-img=` imports (namespace `sinwan-img`, loaded with sinwan-compiler's image module) and optimized image files; `onResolve` for `sinwan`/`sinwan/*` (llms.resolve-app-sinwan.txt); `onLoad` for `.[tj]sx`: updates the analyzer cache, runs `transformJSX`, appends the Fast Refresh footer (llms.hmr.txt). A compile error becomes a module that throws it (the dev server keeps running and reloads on the fix).
+
+## Examples
+
+```ts
+// any environment (Bun): bundle a component with the plugin
+import { sinwan } from "bun-plugin-sinwan";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "bun-plugin-"));
+writeFileSync(join(dir, "Counter.tsx"), `import { signal } from "sinwan/reactivity";
+export function Counter() {
+  const n = signal(0);
+  return <button onclick={() => n.value++}>{n.value}</button>;
+}`);
+writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { jsx: "react-jsx", jsxImportSource: "sinwan" } }));
+const result = await Bun.build({
+  entrypoints: [join(dir, "Counter.tsx")],
+  plugins: [sinwan({ dev: false, peerExternal: true })], // a library: keep sinwan external
+  target: "browser",
+});
+const code = await result.outputs[0]!.text();
+console.log(result.success, code.includes('from "sinwan/renderer/web"'), code.includes("_$createTemplate")); // true true true
+```
+
+In an app, register it for `bun run`, `bun test` and Bun's dev server in `bunfig.toml`:
+
+```toml
+# bunfig.toml
+preload = ["./sinwan-plugin.ts"]   # sinwan-plugin.ts: import { plugin } from "bun"; import sinwan from "bun-plugin-sinwan"; plugin(sinwan);
+[serve.static]
+plugins = ["bun-plugin-sinwan"]
+```
+
+## Pitfalls
+
+- **Production builds need `NODE_ENV=production`** (or `sinwan({ dev: false })`): otherwise `Bun.build` bundles the `development` build of `sinwan` (dev warnings, a larger bundle) and runs the lint rules.
+- `peerExternal: true` is for publishing libraries only; an app with it may load two Sinwan runtimes.
+- Static `<Img>` sources need Bun's bundler (this plugin); runtime sources work anywhere.
+- Before 1.3.0: the type comments said `explicitBindings` defaults to `true` and `dev` only warns about skipped hoisting; the README listed `cache` as default `false`.
+
+## Related
+
+- llms.resolve-app-sinwan.txt — one Sinwan runtime per app
+- llms.hmr.txt — the Fast Refresh footer
+- llms.cli.txt — `sinwan analyze`
+- node_modules/sinwan-compiler/agents/llms.txt — what the compiler does to your code

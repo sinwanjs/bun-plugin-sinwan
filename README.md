@@ -32,7 +32,8 @@ The plugin depends on `sinwan-compiler` `>=1.0.0 <2.0.0` and does not bundle it.
 sinwan({
   // Enable template hoisting (default: true)
   hoist: true,
-  // Warn when hoisting is skipped (default: NODE_ENV !== "production")
+  // Development compile: SW1xx lint rules + the development build of sinwan
+  // (default: NODE_ENV !== "production"; set false or NODE_ENV=production for production bundles)
   dev: true,
   // Emit explicit binding descriptors (default: false)
   explicitBindings: false,
@@ -53,10 +54,10 @@ sinwan({
 | Option             | Type                            | Default                     | Description                                           |
 | ------------------ | ------------------------------- | --------------------------- | ----------------------------------------------------- |
 | `hoist`            | `boolean`                       | `true`                      | Hoist static DOM to module-level templates            |
-| `dev`              | `boolean`                       | `NODE_ENV !== "production"` | Warn when template hoisting is skipped                |
+| `dev`              | `boolean`                       | `NODE_ENV !== "production"` | Development compile: `SW1xx` lint rules, the `development` build of `sinwan` |
 | `explicitBindings` | `boolean`                       | `false`                     | Emit compiler-driven binding descriptors              |
 | `analyze`          | `string`                        | `undefined`                 | Path to reactive-props metadata from `sinwan analyze` |
-| `cache`            | `boolean \| SinwanCacheOptions` | `false`                     | Enable incremental in-memory cross-file analysis      |
+| `cache`            | `boolean \| SinwanCacheOptions` | `true`                      | Incremental in-memory cross-file analysis (`false` to turn off) |
 | `peerExternal`     | `boolean`                       | `false`                     | Library builds: leave `sinwan/*` as bare externals    |
 
 Enable `sinwan({ derivedLocals: true })` to promote eligible reactive `const` derivations inside component setup. This defaults to `false`; use compiler and runtime builds containing derived-local promotion and getter-attribute hydration support. `/* sinwan-snapshot */` preserves an intentional one-shot read. In development, the compiler diagnoses eligible JSX snapshots and setup `if` reads. Imported functions annotated with `/** @sinwan-pure */` JSDoc are also promoted; see the [`@sinwan-pure` JSDoc contract](../sinwan-compiler/docs/transform.md#sinwan-pure-jsdoc-contract) in the compiler docs.
@@ -77,6 +78,14 @@ sinwan({
 ```
 
 Serve runtime sources with `createImageHandler` from `sinwan-compiler/image` (see the `sinwan` README).
+
+## Analyzer CLI
+
+```sh
+bunx bun-plugin-sinwan analyze [root] [outFile]   # same as bunx sinwan-compiler analyze
+```
+
+The binary is named `bun-plugin-sinwan`; the `sinwan` command belongs to sinwan-compiler.
 
 ## How it works
 
