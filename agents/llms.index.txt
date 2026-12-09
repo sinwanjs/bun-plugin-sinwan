@@ -17,7 +17,7 @@ The Bun plugin that compiles Sinwan apps: every `.tsx`/`.jsx` file goes through 
 | `dev` | `process.env.NODE_ENV !== "production"` (read when `sinwan()` runs) | Development compile: every `SW1xx` lint rule, the `development` export of `sinwan` (warnings, Fast Refresh helpers). `false` for production bundles. |
 | `fastRefresh` | `dev` | Append a Fast Refresh footer (`import.meta.hot.accept`) to modules that export components (not under `node_modules`). |
 | `hoist` | `true` | Static markup as templates. |
-| `derivedLocals` | `false` | Reactive `const`s in component bodies become getters (compiler option). |
+| `derivedLocals` | `true` | Reactive `const`s in component bodies become getters (compiler option). `false` keeps the 1.x one-time read. |
 | `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
 | `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false` to turn off, or `{ root, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`). Aliases come from `tsconfig.json`/`jsconfig.json` and `bunfig.toml` in `root` (default the working directory). |
 | `analyze` | — | Path to a `sinwan analyze` metadata file instead of (or with) the cache. |
@@ -70,6 +70,7 @@ plugins = ["bun-plugin-sinwan"]
 - **Production builds need `NODE_ENV=production`** (or `sinwan({ dev: false })`): otherwise `Bun.build` bundles the `development` build of `sinwan` (dev warnings, a larger bundle) and runs the lint rules.
 - `peerExternal: true` is for publishing libraries only; an app with it may load two Sinwan runtimes.
 - Static `<Img>` sources need Bun's bundler (this plugin); runtime sources work anywhere.
+- **Before 2.0.0, `derivedLocals` defaulted to `false`** (compiler 1.x): a `const open = state.value > 0` in a component body was read once at mount. With 2.0.0 it is a getter and stays live. Code that relied on the one-time read: add `/* sinwan-snapshot */` before that declaration, or pass `derivedLocals: false`.
 - Before 1.3.0: the type comments said `explicitBindings` defaults to `true` and `dev` only warns about skipped hoisting; the README listed `cache` as default `false`.
 
 ## Related

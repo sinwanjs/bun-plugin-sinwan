@@ -77,6 +77,11 @@ export type SinwanCacheOptions =
     };
 
 export interface SinwanBunOptions {
+  /**
+   * Reactive `const`s in component bodies become getters, so a value derived
+   * from reactive state stays live. Default: `true` (sinwan-compiler 2.x).
+   * Pass `false` for the 1.x output, where such a `const` is read once.
+   */
   derivedLocals?: boolean;
   /** Enable template hoisting (default: true) */
   hoist?: boolean;

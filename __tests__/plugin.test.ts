@@ -4,7 +4,7 @@ import * as path from "path";
 import { sinwan } from "../src/index.ts";
 
 describe("sinwan bun plugin", () => {
-  it("forwards opt-in derived locals to the linked compiler", async () => {
+  it("forwards derived locals to the linked compiler, on unless set to false", async () => {
     const directory = fs.mkdtempSync(
       path.join(import.meta.dir, ".tmp-derived-"),
     );
@@ -17,7 +17,7 @@ describe("sinwan bun plugin", () => {
     }`,
     );
     try {
-      for (const derivedLocals of [false, true]) {
+      for (const derivedLocals of [false, true, undefined]) {
         const plugin = sinwan({
           cache: false,
           dev: false,
@@ -34,11 +34,12 @@ describe("sinwan bun plugin", () => {
           },
         });
         const result = await callbacks[0]!({ path: filename });
+        const promoted = derivedLocals !== false;
         expect(
           result.contents.includes("const open = () => state.value > 0;"),
-        ).toBe(derivedLocals);
+        ).toBe(promoted);
         expect(result.contents.includes("title={() => open()}")).toBe(
-          derivedLocals,
+          promoted,
         );
       }
     } finally {
@@ -384,10 +385,10 @@ describe("compiler dev warnings", () => {
   });
 });
 
-const COMPILER_RANGE = ">=1.4.0 <2.0.0";
+const COMPILER_RANGE = ">=2.0.0 <3.0.0";
 
 describe("sinwan-compiler dependency range", () => {
-  it("requires sinwan-compiler 1.x", () => {
+  it("requires sinwan-compiler 2.x", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(import.meta.dir, "..", "package.json"), "utf8"),
     ) as {
