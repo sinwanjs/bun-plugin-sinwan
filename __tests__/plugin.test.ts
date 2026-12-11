@@ -385,7 +385,7 @@ describe("compiler dev warnings", () => {
   });
 });
 
-const COMPILER_RANGE = ">=2.0.0 <3.0.0";
+const COMPILER_RANGE = ">=2.0.2 <3.0.0";
 
 describe("sinwan-compiler dependency range", () => {
   it("requires sinwan-compiler 2.x", () => {

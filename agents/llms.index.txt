@@ -19,7 +19,7 @@ The Bun plugin that compiles Sinwan apps: every `.tsx`/`.jsx` file goes through 
 | `hoist` | `true` | Static markup as templates. |
 | `derivedLocals` | `true` | Reactive `const`s in component bodies become getters (compiler option). `false` keeps the 1.x one-time read. |
 | `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
-| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false` to turn off, or `{ root, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`). Aliases come from `tsconfig.json`/`jsconfig.json` and `bunfig.toml` in `root` (default the working directory). |
+| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false` to turn off, or `{ root, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`). Aliases come from `tsconfig.json`/`jsconfig.json` and `bunfig.toml` in `root` (default the working directory). Build a **library** with `cache: false`: the analysis cannot see the apps that render its exported components, and narrowing them from the library's own callers makes those props one-time reads for every app. |
 | `analyze` | — | Path to a `sinwan analyze` metadata file instead of (or with) the cache. |
 | `peerExternal` | `false` | Library builds: keep `sinwan`/`sinwan/*` as bare external imports. |
 | `images` | — | `<Img>` settings (`SinwanImageOptions` = `Partial<ImageConfig>`: `publicDir`, `cacheDir`, sizes, quality…; `root` defaults to `cache.root` or the working directory). |
