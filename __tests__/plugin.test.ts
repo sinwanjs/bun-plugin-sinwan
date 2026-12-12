@@ -209,6 +209,36 @@ describe("sinwan bun plugin", () => {
 
       const second = await load();
       expect(second.contents).toBe(`${first.contents}\n/* from cache */`);
+      await Bun.sleep(700);
+      expect(fs.existsSync(path.join(tmpDir, ".sinwan", "cache.json"))).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true });
+    }
+  });
+
+  it("gives the same output with workers off, on, and with a set worker count", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(import.meta.dir, ".tmp-"));
+    try {
+      const file = path.join(tmpDir, "App.tsx");
+      fs.writeFileSync(file, HELLO_EXPORT);
+      const load = async (options: Parameters<typeof sinwan>[0]) => {
+        const plugin = sinwan({ fastRefresh: false, ...options });
+        let onLoadFn: ((args: { path: string }) => Promise<any>) | null = null;
+        const fakeBuild = {
+          config: {},
+          onLoad(_filter: any, fn: (args: { path: string }) => Promise<any>) {
+            onLoadFn = fn;
+          },
+        };
+        plugin.setup(fakeBuild);
+        return (await onLoadFn!({ path: file })).contents;
+      };
+      const pooled = await load({ cache: { root: tmpDir } });
+      expect(await load({ cache: { root: tmpDir }, workers: false })).toBe(pooled);
+      expect(await load({ cache: { root: tmpDir }, workers: 1 })).toBe(pooled);
+      expect(await load({ cache: false, workers: false })).toBe(pooled);
+      expect(await load({ cache: { root: tmpDir, cachePath: ".sinwan/cache.json" }, workers: false })).toBe(pooled);
+      await Bun.sleep(700);
     } finally {
       fs.rmSync(tmpDir, { recursive: true });
     }
@@ -416,10 +446,10 @@ describe("compiler dev warnings", () => {
   });
 });
 
-const COMPILER_RANGE = ">=2.1.0 <3.0.0";
+const COMPILER_RANGE = ">=2.2.0 <3.0.0";
 
 describe("sinwan-compiler dependency range", () => {
-  it("requires sinwan-compiler 2.1 or later 2.x (TransformCache)", () => {
+  it("requires sinwan-compiler 2.2 or later 2.x (TransformPool)", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(import.meta.dir, "..", "package.json"), "utf8"),
     ) as {

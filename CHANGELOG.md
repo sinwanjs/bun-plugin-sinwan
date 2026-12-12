@@ -2,6 +2,20 @@
 
 All notable changes to **bun-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and bun-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [2.2.0] — Compiles on Several Cores
+
+### Added
+
+- **`workers` option, on by default**: the project scan and every compile run on a pool of Bun workers (sinwan-compiler `TransformPool`), because Bun loads a bundle's files at once but the compiler is synchronous. `true` picks the worker count (one less than the cores, at most 4), a number sets it, `false` compiles on the main thread. The plugin first analyzes the whole project in the workers (`AnalyzerCache.scanWith`), then compiles each file in a worker with the current metadata; with `cache.cachePath` the workers use the on-disk transform cache. Output is identical. On cazview: production build 12.5 s → 6.2 s, dev server cold start 13.2 s → 7.4 s, restart unchanged (about 1 s), hot reload of a file 192 ms.
+
+### Changed
+
+- **`sinwan-compiler` range is `>=2.2.0 <3.0.0`** (`TransformPool`, `AnalyzerCache.scanWith`).
+
+### Fixed
+
+- **`cache.cachePath` is resolved against `cache.root`**, as documented, for the analyzer cache too. It was passed on as given, so a relative path was read against the working directory while the transform folder (2.1.0) was placed next to it under `root`: with `root` other than the working directory the two ended up in different places. Apps that use `root: process.cwd()` see no change.
+
 ## [2.1.0] — Restarts Reuse Compiled Output
 
 ### Added

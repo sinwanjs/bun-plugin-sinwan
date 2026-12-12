@@ -2,6 +2,7 @@ import {
   transformJSX,
   AnalyzerCache,
   TransformCache,
+  TransformPool,
   IMAGE_QUERY_PATTERN,
   formatDiagnostic,
   type DiagnosticHandler,
@@ -70,7 +71,8 @@ export type SinwanCacheOptions =
        */
       tsConfigPath?: string;
       /**
-       * Path to a JSON cache file for persisting the analyzer state. With it,
+       * Path to a JSON cache file for persisting the analyzer state, relative
+       * to `root`. With it,
        * each file's compiled output is also kept in a `transform/` folder next
        * to it, so a restarted dev server only compiles the files whose source
        * (or the metadata and files they depend on) changed.
@@ -136,6 +138,14 @@ export interface SinwanBunOptions {
    * print `file:line:column CODE: message` and its hint with `console.warn`.
    */
   onDiagnostic?: DiagnosticHandler;
+  /**
+   * Compile in Bun workers, so the files a bundle loads at once are analyzed
+   * and compiled on several cores (sinwan-compiler `TransformPool`). `true`
+   * (default) picks the worker count (one less than the cores, at most 4), a
+   * number sets it, `false` compiles on the main thread. The output is the
+   * same either way.
+   */
+  workers?: boolean | number;
 }
 
 function printDiagnostic(diagnostic: SinwanDiagnostic): void {
@@ -264,14 +274,17 @@ export function sinwan(options: SinwanBunOptions = {}) {
       // Optional incremental cross-file analyzer for dev/HMR.
       let cache: AnalyzerCache | null = null;
       let transforms: TransformCache | null = null;
+      let resolver: import("sinwan-compiler").TransformResolverOptions | undefined;
+      let transformDir: string | undefined;
       if (opts.cache) {
         const root =
           typeof opts.cache === "object" ? opts.cache.root : process.cwd();
         const tsConfigPath =
           (typeof opts.cache === "object" ? opts.cache.tsConfigPath : undefined) ??
           defaultTsConfigPath(root);
-        const cachePath =
+        const cachePathOption =
           typeof opts.cache === "object" ? opts.cache.cachePath : undefined;
+        const cachePath = cachePathOption ? path.resolve(root, cachePathOption) : undefined;
         const bunfigPath =
           typeof opts.cache === "object"
             ? (opts.cache.bunfigPath ?? path.join(root, "bunfig.toml"))
@@ -285,10 +298,28 @@ export function sinwan(options: SinwanBunOptions = {}) {
           bunfigPath: fs.existsSync(bunfigPath) ? bunfigPath : undefined,
           workspaces,
         });
+        resolver = {
+          root,
+          tsConfigPath,
+          bunfigPath: fs.existsSync(bunfigPath) ? bunfigPath : undefined,
+          workspaces,
+        };
         if (cachePath) {
-          transforms = new TransformCache({ dir: path.join(path.dirname(path.resolve(root, cachePath)), "transform") });
+          transformDir = path.join(path.dirname(cachePath), "transform");
+          transforms = new TransformCache({ dir: transformDir });
         }
       }
+
+      const workers = options.workers ?? true;
+      const pool =
+        workers !== false && typeof Worker !== "undefined"
+          ? new TransformPool({
+              size: typeof workers === "number" ? workers : undefined,
+              resolver,
+              cacheDir: transformDir,
+            })
+          : null;
+      let scanned: Promise<void> | null = null;
 
       // Bun's onLoad handles JSX transformation.
       //
@@ -301,6 +332,10 @@ export function sinwan(options: SinwanBunOptions = {}) {
 
         if (cache) {
           try {
+            if (pool) {
+              scanned ??= cache.scanWith((file) => pool.analyze(file));
+              await scanned;
+            }
             cache.update(args.path, code);
           } catch (err) {
             // Analyzer errors must never crash the server; fall through to
@@ -309,10 +344,12 @@ export function sinwan(options: SinwanBunOptions = {}) {
         }
 
         try {
-          const transform = transforms
-            ? transforms.transform.bind(transforms)
-            : transformJSX;
-          const transformed = transform(code, args.path, {
+          const transform = pool
+            ? pool.transform.bind(pool)
+            : transforms
+              ? transforms.transform.bind(transforms)
+              : transformJSX;
+          const transformed = await transform(code, args.path, {
             hoist: opts.hoist,
             derivedLocals: opts.derivedLocals,
             explicitBindings: opts.explicitBindings,
