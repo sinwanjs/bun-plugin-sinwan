@@ -1,6 +1,7 @@
 import {
   transformJSX,
   AnalyzerCache,
+  TransformCache,
   IMAGE_QUERY_PATTERN,
   formatDiagnostic,
   type DiagnosticHandler,
@@ -68,7 +69,12 @@ export type SinwanCacheOptions =
        * `jsconfig.json`, in `root`.
        */
       tsConfigPath?: string;
-      /** Path to a JSON cache file for persisting the analyzer state. */
+      /**
+       * Path to a JSON cache file for persisting the analyzer state. With it,
+       * each file's compiled output is also kept in a `transform/` folder next
+       * to it, so a restarted dev server only compiles the files whose source
+       * (or the metadata and files they depend on) changed.
+       */
       cachePath?: string;
       /** Path to bunfig.toml for Bun alias resolution. */
       bunfigPath?: string;
@@ -257,6 +263,7 @@ export function sinwan(options: SinwanBunOptions = {}) {
 
       // Optional incremental cross-file analyzer for dev/HMR.
       let cache: AnalyzerCache | null = null;
+      let transforms: TransformCache | null = null;
       if (opts.cache) {
         const root =
           typeof opts.cache === "object" ? opts.cache.root : process.cwd();
@@ -278,6 +285,9 @@ export function sinwan(options: SinwanBunOptions = {}) {
           bunfigPath: fs.existsSync(bunfigPath) ? bunfigPath : undefined,
           workspaces,
         });
+        if (cachePath) {
+          transforms = new TransformCache({ dir: path.join(path.dirname(path.resolve(root, cachePath)), "transform") });
+        }
       }
 
       // Bun's onLoad handles JSX transformation.
@@ -299,7 +309,10 @@ export function sinwan(options: SinwanBunOptions = {}) {
         }
 
         try {
-          const transformed = transformJSX(code, args.path, {
+          const transform = transforms
+            ? transforms.transform.bind(transforms)
+            : transformJSX;
+          const transformed = transform(code, args.path, {
             hoist: opts.hoist,
             derivedLocals: opts.derivedLocals,
             explicitBindings: opts.explicitBindings,

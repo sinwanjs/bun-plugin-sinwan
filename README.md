@@ -57,7 +57,7 @@ sinwan({
 | `dev`              | `boolean`                       | `NODE_ENV !== "production"` | Development compile: `SW1xx` lint rules, the `development` build of `sinwan` |
 | `explicitBindings` | `boolean`                       | `false`                     | Emit compiler-driven binding descriptors              |
 | `analyze`          | `string`                        | `undefined`                 | Path to reactive-props metadata from `sinwan analyze` |
-| `cache`            | `boolean \| SinwanCacheOptions` | `true`                      | Incremental in-memory cross-file analysis (`false` to turn off); `false` for libraries |
+| `cache`            | `boolean \| SinwanCacheOptions` | `true`                      | Incremental in-memory cross-file analysis (`false` to turn off); `false` for libraries. With `cachePath`, compiled output is also kept on disk (`transform/` next to it) and reused after a restart |
 | `peerExternal`     | `boolean`                       | `false`                     | Library builds: leave `sinwan/*` as bare externals    |
 
 **Libraries: build with `cache: false`.** The cross-file analysis only sees the files it is given, not the apps that will render a library's exported components; narrowing those components from the library's own callers (or its tests) makes their props one-time reads in every app. With `cache: false` each file is compiled on its own and every prop of an exported component stays reactive. Apps keep the default `true`: since sinwan-compiler 2.0.2 the analysis scans the project before it narrows a prop.

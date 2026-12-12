@@ -183,6 +183,37 @@ describe("sinwan bun plugin", () => {
     }
   });
 
+  it("keeps compiled output next to cachePath and reuses it after a restart", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(import.meta.dir, ".tmp-"));
+    try {
+      const file = path.join(tmpDir, "App.tsx");
+      fs.writeFileSync(file, HELLO_EXPORT);
+      const load = async () => {
+        const plugin = sinwan({ cache: { root: tmpDir, cachePath: ".sinwan/cache.json" }, fastRefresh: false });
+        let onLoadFn: ((args: { path: string }) => Promise<any>) | null = null;
+        const fakeBuild = {
+          config: {},
+          onLoad(_filter: any, fn: (args: { path: string }) => Promise<any>) {
+            onLoadFn = fn;
+          },
+        };
+        plugin.setup(fakeBuild);
+        return onLoadFn!({ path: file });
+      };
+      const first = await load();
+      const entries = fs.readdirSync(path.join(tmpDir, ".sinwan", "transform"));
+      expect(entries.length).toBe(1);
+      const entryPath = path.join(tmpDir, ".sinwan", "transform", entries[0]!);
+      const entry = JSON.parse(fs.readFileSync(entryPath, "utf8")) as { code: string };
+      fs.writeFileSync(entryPath, JSON.stringify({ ...entry, code: `${entry.code}\n/* from cache */` }));
+
+      const second = await load();
+      expect(second.contents).toBe(`${first.contents}\n/* from cache */`);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true });
+    }
+  });
+
   it("catches cache.update errors and still returns transform errors", async () => {
     const tmpDir = fs.mkdtempSync(path.join(import.meta.dir, ".tmp-"));
     try {
@@ -385,10 +416,10 @@ describe("compiler dev warnings", () => {
   });
 });
 
-const COMPILER_RANGE = ">=2.0.2 <3.0.0";
+const COMPILER_RANGE = ">=2.1.0 <3.0.0";
 
 describe("sinwan-compiler dependency range", () => {
-  it("requires sinwan-compiler 2.x", () => {
+  it("requires sinwan-compiler 2.1 or later 2.x (TransformCache)", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(import.meta.dir, "..", "package.json"), "utf8"),
     ) as {

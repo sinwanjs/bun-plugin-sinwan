@@ -2,6 +2,16 @@
 
 All notable changes to **bun-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and bun-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [2.1.0] — Restarts Reuse Compiled Output
+
+### Added
+
+- **With `cache.cachePath`, compiled output is kept on disk** in a `transform/` folder next to the cache file (sinwan-compiler's `TransformCache`). A restarted dev server compiles only the files whose source, options, compiler version, looked-up reactive-props metadata or read files changed; the others come from disk with their diagnostics. On cazview (337 compiled files) the first page after a restart loads in about 1 s (68 s with 2.0.1 and compiler 2.0.6; 13 s on a cold start). `cache: true` without `cachePath` stays in memory.
+
+### Changed
+
+- **`sinwan-compiler` range is `>=2.1.0 <3.0.0`** (`TransformCache`, and 2.1's faster analyzer cache).
+
 ## [2.0.1] — sinwan-compiler 2.0.2 or later
 
 ### Fixed
